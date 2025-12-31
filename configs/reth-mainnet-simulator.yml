@@ -1,0 +1,50 @@
+name: Base mainnet simulation (Reth only)
+description: |
+  Base Mainnet Simulation - Reth-only benchmark using existing mainnet snapshot.
+
+payloads:
+  - name: Simulator
+    id: base-mainnet-simulation
+    type: simulator
+    account_loaded: 12.382
+    account_deleted: 0.0127
+    accounts_updated: 4.6117
+    accounts_created: 0.16
+    storage_loaded: 49.405
+    storage_deleted: 0.4651
+    storage_updated: 9.439
+    storage_created: 2
+    code_size_loaded: 662473.15
+    num_contracts_loaded: 4.330
+    avg_gas_used: 35000000
+    calls_per_block: 100
+    opcodes:
+      EXP: 626.30
+      KECCAK256: 29.21
+    precompiles:
+      bls12381MapG2: 0.6981
+      ecrecover: 0.0733
+      bls12381G1Add: 0.0244
+      bls12381G1MultiExp: 0.0218
+
+benchmarks:
+  - initial_snapshots:
+      - node_type: reth
+        destination: /data/reth-mainnet-pruned/
+        superchain_chain_id: 8453
+    metrics:
+      warning:
+        sequencer/latency/get_payload: 1000000000
+        validator/latency/new_payload: 1000000000
+      error:
+        sequencer/latency/get_payload: 1500000000
+        validator/latency/new_payload: 1500000000
+    variables:
+      - type: payload
+        value: base-mainnet-simulation
+      - type: node_type
+        value: reth
+      - type: num_blocks
+        value: 20
+      - type: gas_limit
+        value: 1000000000
