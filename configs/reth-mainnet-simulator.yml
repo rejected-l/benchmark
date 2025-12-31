@@ -45,6 +45,6 @@ benchmarks:
       - type: node_type
         value: reth
       - type: num_blocks
-        value: 20
+        value: 1000
       - type: gas_limit
         value: 1000000000
