@@ -320,17 +320,21 @@ func (s *service) getGenesisForSnapshotConfig(snapshotConfig *benchmark.Snapshot
 	return genesis, nil
 }
 
-func (s *service) setupDataDirs(workingDir string, params types.RunParams, genesis *core.Genesis, snapshot *benchmark.SnapshotDefinition) (*config.InternalClientOptions, *config.InternalClientOptions, error) {
+func (s *service) setupDataDirs(workingDir string, params types.RunParams, genesis *core.Genesis, snapshot *benchmark.SnapshotDefinition, skipValidator bool) (*config.InternalClientOptions, *config.InternalClientOptions, error) {
 	// create temp directory for this test
 	testName := fmt.Sprintf("%d-%s-test", time.Now().Unix(), params.NodeType)
 	sequencerTestDir := path.Join(workingDir, fmt.Sprintf("%s-sequencer", testName))
-	validatorTestDir := path.Join(workingDir, fmt.Sprintf("%s-validator", testName))
 
 	sequencerOptions, err := s.setupInternalDirectories(sequencerTestDir, params, genesis, snapshot, "sequencer")
 	if err != nil {
 		return nil, nil, errors.Wrap(err, "failed to setup internal directories")
 	}
 
+	if skipValidator {
+		return sequencerOptions, nil, nil
+	}
+
+	validatorTestDir := path.Join(workingDir, fmt.Sprintf("%s-validator", testName))
 	validatorOptions, err := s.setupInternalDirectories(validatorTestDir, params, genesis, snapshot, "validator")
 	if err != nil {
 		return nil, nil, errors.Wrap(err, "failed to setup internal directories")
@@ -534,7 +538,8 @@ func (s *service) updateTestPlansWithDetectedHeadBlock(testPlans []benchmark.Tes
 
 func (s *service) runTest(ctx context.Context, params types.RunParams, workingDir string, outputDir string, snapshots []benchmark.SnapshotDefinition, proofConfig *benchmark.ProofProgramOptions, transactionPayload payload.Definition) (*benchmark.RunResult, error) {
 
-	s.log.Info(fmt.Sprintf("Running benchmark with params: %+v", params))
+	skipValidator := s.config.SkipValidator()
+	s.log.Info(fmt.Sprintf("Running benchmark with params: %+v, skipValidator: %v", params, skipValidator))
 
 	// Find the appropriate snapshot for this node type
 	var snapshotConfig *benchmark.SnapshotDefinition
@@ -554,10 +559,13 @@ func (s *service) runTest(ctx context.Context, params types.RunParams, workingDi
 	// create temp directory for this test
 	testName := fmt.Sprintf("%d-%s-test", time.Now().Unix(), params.NodeType)
 	sequencerTestDir := path.Join(workingDir, fmt.Sprintf("%s-sequencer", testName))
-	validatorTestDir := path.Join(workingDir, fmt.Sprintf("%s-validator", testName))
+	var validatorTestDir string
+	if !skipValidator {
+		validatorTestDir = path.Join(workingDir, fmt.Sprintf("%s-validator", testName))
+	}
 
 	// setup data directories (restore from snapshot if needed)
-	sequencerOptions, validatorOptions, err := s.setupDataDirs(workingDir, params, genesis, snapshotConfig)
+	sequencerOptions, validatorOptions, err := s.setupDataDirs(workingDir, params, genesis, snapshotConfig, skipValidator)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to setup data dirs")
 	}
@@ -575,10 +583,12 @@ func (s *service) runTest(ctx context.Context, params types.RunParams, workingDi
 			log.Error("failed to remove test directory", "err", err)
 		}
 
-		// clean up test directory
-		err = os.RemoveAll(validatorTestDir)
-		if err != nil {
-			log.Error("failed to remove test directory", "err", err)
+		// clean up validator test directory if it was created
+		if validatorTestDir != "" {
+			err = os.RemoveAll(validatorTestDir)
+			if err != nil {
+				log.Error("failed to remove test directory", "err", err)
+			}
 		}
 	}()
 
@@ -624,12 +634,14 @@ func (s *service) runTest(ctx context.Context, params types.RunParams, workingDi
 		return nil, errors.Wrap(err, "failed to export sequencer output")
 	}
 
-	err = s.exportOutput(testName, err, validatorOptions, outputDir, "validator")
-	if err != nil {
-		return nil, errors.Wrap(err, "failed to export validator output")
+	if !skipValidator {
+		err = s.exportOutput(testName, err, validatorOptions, outputDir, "validator")
+		if err != nil {
+			return nil, errors.Wrap(err, "failed to export validator output")
+		}
 	}
 
-	result, err := benchmark.GetResult()
+	result, err := benchmark.GetResult(skipValidator)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to get metrics")
 	}

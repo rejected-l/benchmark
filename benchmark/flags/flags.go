@@ -25,6 +25,7 @@ const (
 	MachineProviderFlagName = "machine-provider"
 	MachineRegionFlagName   = "machine-region"
 	FileSystemFlagName      = "file-system"
+	SkipValidatorFlagName   = "skip-validator"
 )
 
 // TxFuzz defaults
@@ -98,6 +99,12 @@ var (
 		Value:   "ext4",
 		EnvVars: prefixEnvVars("FILE_SYSTEM"),
 	}
+
+	SkipValidatorFlag = &cli.BoolFlag{
+		Name:    SkipValidatorFlagName,
+		Usage:   "Skip running the validator benchmark (only run sequencer)",
+		EnvVars: prefixEnvVars("SKIP_VALIDATOR"),
+	}
 )
 
 // Flags contains the list of configuration options available to the binary.
@@ -114,6 +121,7 @@ var RunFlags = []cli.Flag{
 	MachineProviderFlag,
 	MachineRegionFlag,
 	FileSystemFlag,
+	SkipValidatorFlag,
 }
 
 func init() {

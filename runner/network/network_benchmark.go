@@ -82,6 +82,12 @@ func (nb *NetworkBenchmark) Run(ctx context.Context) error {
 		return fmt.Errorf("failed to run sequencer benchmark: %w", err)
 	}
 
+	// Skip validator benchmark if validatorOptions is nil
+	if nb.validatorOptions == nil {
+		nb.log.Info("Skipping validator benchmark (--skip-validator flag set)")
+		return nil
+	}
+
 	// Benchmark the validator to sync the payloads
 	if err := nb.benchmarkValidator(ctx, payloads, firstTestBlock, l1Chain); err != nil {
 		return fmt.Errorf("failed to run validator benchmark: %w", err)
@@ -174,18 +180,27 @@ func (nb *NetworkBenchmark) benchmarkValidator(ctx context.Context, payloads []e
 	return benchmark.Run(ctx, payloads, firstTestBlock, metricsCollector)
 }
 
-func (nb *NetworkBenchmark) GetResult() (*benchmark.RunResult, error) {
-	if nb.collectedSequencerMetrics == nil || nb.collectedValidatorMetrics == nil {
-		return nil, errors.New("metrics not collected")
+func (nb *NetworkBenchmark) GetResult(skipValidator bool) (*benchmark.RunResult, error) {
+	if nb.collectedSequencerMetrics == nil {
+		return nil, errors.New("sequencer metrics not collected")
 	}
 
-	return &benchmark.RunResult{
+	if !skipValidator && nb.collectedValidatorMetrics == nil {
+		return nil, errors.New("validator metrics not collected")
+	}
+
+	result := &benchmark.RunResult{
 		SequencerMetrics: *nb.collectedSequencerMetrics,
-		ValidatorMetrics: *nb.collectedValidatorMetrics,
 		Success:          true,
 		Complete:         true,
 		ClientVersion:    nb.clientVersion,
-	}, nil
+	}
+
+	if nb.collectedValidatorMetrics != nil {
+		result.ValidatorMetrics = *nb.collectedValidatorMetrics
+	}
+
+	return result, nil
 }
 
 func setupNode(ctx context.Context, l log.Logger, params benchtypes.RunParams, options *config.InternalClientOptions, portManager portmanager.PortManager) (types.ExecutionClient, string, error) {

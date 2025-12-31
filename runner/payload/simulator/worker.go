@@ -135,9 +135,22 @@ func NewSimulatorPayloadWorker(ctx context.Context, log log.Logger, elRPCURL str
 	}
 
 	scaleFactor := 1.0
+	avgGasUsedNil := simulatorParams.AvgGasUsed == nil
+	callsPerBlockNil := simulatorParams.CallsPerBlock == nil
+	callsPerBlockValue := "nil"
+	if !callsPerBlockNil {
+		callsPerBlockValue = *simulatorParams.CallsPerBlock
+	}
+	avgGasUsedValue := float64(0)
+	if !avgGasUsedNil {
+		avgGasUsedValue = *simulatorParams.AvgGasUsed
+	}
+
 	if simulatorParams.AvgGasUsed != nil && simulatorParams.CallsPerBlock != nil && *simulatorParams.CallsPerBlock != "fill" {
 		scaleFactor = float64(params.GasLimit) / float64(*simulatorParams.AvgGasUsed)
 	}
+
+	log.Info("Simulator worker config", "avgGasUsed", avgGasUsedValue, "callsPerBlock", callsPerBlockValue, "scaleFactor", scaleFactor, "paramsGasLimit", params.GasLimit)
 
 	t := &simulatorPayloadWorker{
 		log:              log,
@@ -404,7 +417,10 @@ func (t *simulatorPayloadWorker) sendTxs(ctx context.Context) error {
 
 	gas := t.params.GasLimit - 100_000
 
-	for i := uint64(0); i < uint64(math.Ceil(float64(t.numCallsPerBlock)*t.scaleFactor)); i++ {
+	loopIterations := uint64(math.Ceil(float64(t.numCallsPerBlock) * t.scaleFactor))
+	t.log.Info("sendTxs starting", "numCallsPerBlock", t.numCallsPerBlock, "scaleFactor", t.scaleFactor, "loopIterations", loopIterations, "gasLimit", t.params.GasLimit, "availableGas", gas)
+
+	for i := uint64(0); i < loopIterations; i++ {
 		actual := t.actualNumConfig
 		expected := t.payloadParams.Mul(float64(t.numCalls+1) * t.scaleFactor)
 
@@ -431,6 +447,7 @@ func (t *simulatorPayloadWorker) sendTxs(ctx context.Context) error {
 		t.numCalls++
 	}
 
+	t.log.Info("sendTxs complete", "numTxsCreated", len(txs))
 	t.mempool.AddTransactions(txs)
 	return nil
 }
