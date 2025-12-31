@@ -8,6 +8,8 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+
+	"github.com/ethereum/go-ethereum/log"
 )
 
 const (
@@ -158,6 +160,17 @@ func NewSnapshotManager(snapshotsDir string) SnapshotManager {
 }
 
 func (b *benchmarkDatadirState) EnsureInitialSnapshot(definition SnapshotDefinition) (string, error) {
+	log.Info("EnsureInitialSnapshot called",
+		"nodeType", definition.NodeType,
+		"command", definition.Command,
+		"destination", definition.Destination,
+		"genesisFile", definition.GenesisFile,
+		"superchainChainID", definition.SuperchainChainID,
+		"forceClean", definition.ForceClean,
+		"snapshotMethod", definition.SnapshotMethod,
+		"rollbackBlock", definition.RollbackBlock,
+	)
+
 	// Check if we already have this initial snapshot
 	if path, exists := b.initialSnapshots[definition.NodeType]; exists {
 		// Validate that the existing snapshot still exists

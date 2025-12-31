@@ -32,6 +32,8 @@ benchmarks:
       - node_type: reth
         destination: /data/reth-mainnet-pruned/
         superchain_chain_id: 8453
+        force_clean: true
+        command: /home/danyal/bin/snapio pull -purge -dir /data/reth-mainnet-pruned/ -network mainnet -label base-pruned-reth -env production -no-confirm -n 48
     metrics:
       warning:
         sequencer/latency/get_payload: 1000000000
