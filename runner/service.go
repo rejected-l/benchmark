@@ -199,12 +199,51 @@ type TestRunMetadata struct {
 	Error    *string `json:"error,omitempty"`
 }
 
+// moveFile moves a file from src to dst, handling cross-device moves by copying and deleting.
+func moveFile(src, dst string) error {
+	// Try rename first (works if same filesystem)
+	err := os.Rename(src, dst)
+	if err == nil {
+		return nil
+	}
+
+	// If rename failed, copy and delete
+	srcFile, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer srcFile.Close()
+
+	dstFile, err := os.Create(dst)
+	if err != nil {
+		return err
+	}
+	defer dstFile.Close()
+
+	_, err = io.Copy(dstFile, srcFile)
+	if err != nil {
+		return err
+	}
+
+	// Ensure data is flushed to disk
+	err = dstFile.Sync()
+	if err != nil {
+		return err
+	}
+
+	// Close files before removing src
+	srcFile.Close()
+	dstFile.Close()
+
+	return os.Remove(src)
+}
+
 func (s *service) exportOutput(testName string, returnedError error, testDirs *config.InternalClientOptions, testOutputDir string, nodeType string) error {
 	// package up logs from the EL client and write them to the output dir
 	// copy metrics.json to output dir
 	metricsPath := path.Join(testDirs.MetricsPath, metrics.MetricsFileName)
 	metricsOutputPath := path.Join(testOutputDir, fmt.Sprintf("metrics-%s.json", nodeType))
-	err := os.Rename(metricsPath, metricsOutputPath)
+	err := moveFile(metricsPath, metricsOutputPath)
 	if err != nil {
 		return errors.Wrap(err, "failed to move metrics file")
 	}
