@@ -52,6 +52,8 @@ func (m *StaticWorkloadMempool) AddTransactions(transactions []*types.Transactio
 	m.lock.Lock()
 	defer m.lock.Unlock()
 
+	m.log.Info("AddTransactions called", "numTxs", len(transactions))
+
 	for _, transaction := range transactions {
 		from, err := types.Sender(types.NewIsthmusSigner(m.chainID), transaction)
 
@@ -87,6 +89,7 @@ func (m *StaticWorkloadMempool) NextBlock() ([][]byte, [][]byte) {
 
 	block := m.currentBlockTxs
 	blockSequencerTxs := m.currentBlockSequencerTxs
+	m.log.Info("NextBlock returning", "numBlockTxs", len(block), "numSequencerTxs", len(blockSequencerTxs))
 	m.currentBlockTxs = nil
 	m.currentBlockSequencerTxs = nil
 

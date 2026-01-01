@@ -425,6 +425,7 @@ func (t *simulatorPayloadWorker) sendTxs(ctx context.Context) error {
 		expected := t.payloadParams.Mul(float64(t.numCalls+1) * t.scaleFactor)
 
 		blockCounts := expected.Sub(actual).Round()
+		t.log.Info("Creating tx", "iteration", i, "numCalls", t.numCalls, "blockCounts", blockCounts)
 		transferTx, err := t.createCallTx(t.transactor, t.prefundedAccount, blockCounts)
 		if err != nil {
 			t.log.Error("Failed to create transfer transaction", "err", err)
@@ -432,8 +433,9 @@ func (t *simulatorPayloadWorker) sendTxs(ctx context.Context) error {
 		}
 
 		gasUsed := transferTx.Gas()
+		t.log.Info("Created tx", "iteration", i, "gasUsed", gasUsed, "remainingGas", gas)
 		if gasUsed > gas {
-			t.log.Warn("Gas used is greater than gas limit, stopping tx sending", "gasUsed", gasUsed, "gasLimit", t.params.GasLimit)
+			t.log.Warn("Gas used is greater than remaining gas, stopping tx sending", "iteration", i, "gasUsed", gasUsed, "remainingGas", gas, "gasLimit", t.params.GasLimit)
 			break
 		}
 
@@ -442,6 +444,7 @@ func (t *simulatorPayloadWorker) sendTxs(ctx context.Context) error {
 		gas -= gasUsed
 
 		txs = append(txs, transferTx)
+		t.log.Info("Appended tx", "iteration", i, "totalTxs", len(txs), "gasAfterTx", gas)
 
 		t.actualNumConfig = t.actualNumConfig.Add(blockCounts)
 		t.numCalls++
