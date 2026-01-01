@@ -16,7 +16,6 @@ payloads:
     storage_created: 2
     code_size_loaded: 662473.15
     num_contracts_loaded: 4.330
-    avg_gas_used: 35000000
     calls_per_block: fill
     opcodes:
       EXP: 626.30
